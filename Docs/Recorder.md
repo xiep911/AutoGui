@@ -25,8 +25,6 @@ python Scripts/Recorder.py record [-o <输出文件>] [-a] [-k1 <开始热键>] 
 {"t": 1.42, "type": "keyup",   "key": "enter"}
 ```
 
-> 按 `-k2` 指定的键即停止录制，该操作本身不会被记录。
-
 ## 回放
 
 ```bash
