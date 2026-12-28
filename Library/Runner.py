@@ -418,12 +418,12 @@ def Record(outFile: str, config: RunConfig) -> None:
   if pynput_keyboard is None or pynput_mouse is None:
     raise ImportError('Recording requires pynput, which is not installed')
 
-  # 是否自动执行：-a 时直接开始，否则等待开始热键（全局监听，终端失焦也能触发）
+  # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
   if config.startKey is not None:
-    startControl = _StartControl(config.startKey)
-    print(f'Press [{config.startKey}] to start recording.')
-    startControl.WaitStarted()
-    startControl.Stop()
+    stopControl = _StopControl(config.stopKey)
+    if not _WaitStartHotkey(config.startKey, stopControl, 'recording'):
+      stopControl.Stop()
+      return
 
   # 开始键按下后的缓冲（-s），就绪用
   if config.startDelay > 0:
