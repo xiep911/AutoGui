@@ -290,7 +290,7 @@ def CheckCommonArgs(args: argparse.Namespace, *, withDelay: bool = False) -> Non
   _ValidateHotkey(args.start_key.lower(), 'start')
   _ValidateHotkey(args.stop_key.lower(), 'stop')
   _ValidateDistinctHotkeys(args.start_key.lower(), args.stop_key.lower())
-  _ValidatePauseKey(args.pause_key.lower() if args.pause_key is not None else None,
+  _ValidatePauseKey(args.pause_key.lower() if getattr(args, 'pause_key', None) else None,
                     args.start_key.lower(), args.stop_key.lower())
 
 def GuardMain(run) -> int:
