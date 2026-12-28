@@ -97,12 +97,14 @@ def _ToStopKeyName(key: object) -> str | None:
 class _StopControl:
   """后台全局热键监听：终端失焦时也能停止鼠标/按键操作"""
 
-  def __init__(self, key: str, label: str = 'stop') -> None:
+  def __init__(self, key: str | None, label: str = 'stop') -> None:
     self.key = key
     self._event = threading.Event()
     self._listener = None
-    if pynput_keyboard is None:
-      print(f'Warning: pynput not installed, {label} hotkey [{key}] disabled.')
+    # key 为 None 时不监听（禁用热键）；pynput 缺失时同样禁用并提示
+    if key is None or pynput_keyboard is None:
+      if key is not None:
+        print(f'Warning: pynput not installed, {label} hotkey [{key}] disabled.')
       return
     self._listener = pynput_keyboard.Listener(on_press=self.OnPress)
     self._listener.daemon = True
@@ -142,18 +144,12 @@ class _StartControl(_StopControl):
     """开始热键是否可用（依赖 pynput 全局监听）"""
     return self._listener is not None
 
-class _PauseControl:
+class _PauseControl(_StopControl):
   """暂停/继续 切换热键：命中热键即翻转暂停状态（再按一次恢复）；key 为 None 时不监听（禁用）"""
 
   def __init__(self, key: str | None) -> None:
-    self.key = key
+    super().__init__(key, label='pause')
     self._Paused = threading.Event()
-    self._listener = None
-    if key is None:
-      return
-    self._listener = pynput_keyboard.Listener(on_press=self.OnPress)
-    self._listener.daemon = True
-    self._listener.start()
 
   def OnPress(self, key) -> None:
     """监听回调：命中热键时切换（toggle）暂停状态"""
@@ -161,7 +157,7 @@ class _PauseControl:
     if name is not None and CanonKey(name) == CanonKey(self.key):
       if self._Paused.is_set():
         self._Paused.clear()
-        print('Resumed.')
+        print(f'Resumed. Press [{self.key}] to pause.')
       else:
         self._Paused.set()
         print(f'Paused. Press [{self.key}] to resume.')
@@ -170,10 +166,9 @@ class _PauseControl:
     """是否处于暂停状态"""
     return self._Paused.is_set()
 
-  def Stop(self) -> None:
-    """停止后台监听"""
-    if self._listener is not None:
-      self._listener.stop()
+  def Pressed(self) -> bool:
+    """查询暂停状态用 Paused()，调用即报错防误用"""
+    raise NotImplementedError(f'{self.__class__.__name__} has no Pressed() semantics; use Paused() instead')
 
 def _ValidatePauseKey(pauseKey: str | None, startKey: str, stopKey: str) -> None:
   """校验暂停热键：合法键名，且不得与开始键/终止键相同（-k3 撞 -k1/-k2 会导致行为混乱）"""
