@@ -116,7 +116,7 @@ class _StopControl:
     if name is not None and CanonKey(name) == CanonKey(self.key):
       self._event.set()
 
-  def Stopped(self) -> bool:
+  def Pressed(self) -> bool:
     """是否已按下热键"""
     return self._event.is_set()
 
@@ -195,9 +195,9 @@ def _SleepResponsive(seconds: float, stopControl: _StopControl, pauseControl: _P
 def _WaitResumeOrStop(stopControl: _StopControl, pauseControl: _PauseControl | None) -> bool:
   """暂停期间阻塞等待恢复或结束（-k3 再按一次恢复，-k2 结束）；返回 True 表示应退出循环"""
   if pauseControl is None:
-    return stopControl.Stopped()
+    return stopControl.Pressed()
   while pauseControl.Paused():
-    if stopControl.Stopped():
+    if stopControl.Pressed():
       return True
     time.sleep(POLL_INTERVAL)
   return False
@@ -211,10 +211,10 @@ def _WaitStartHotkey(startKey: str, stopControl: _StopControl, what: str) -> boo
     input()
     return True
   # 开始键事件驱动秒回，-k2 在等待阶段即生效（全局热键，失焦也能按）
-  while not startControl.WaitStarted(timeout=POLL_INTERVAL) and not stopControl.Stopped():
+  while not startControl.WaitStarted(timeout=POLL_INTERVAL) and not stopControl.Pressed():
     pass
   startControl.Stop()
-  if stopControl.Stopped():
+  if stopControl.Pressed():
     print(f'Aborted before start by [{stopControl.key}].')
     return False
   return True
@@ -349,7 +349,7 @@ def RunLoop(config: RunConfig, action, what: str, infinite: str) -> int:
     if action(stopControl, pauseControl):
       break
     # 中途被停止键打断的未完成轮不计入轮数
-    if stopControl.Stopped():
+    if stopControl.Pressed():
       break
     roundCount += 1
     # 轮间等待：分片睡眠并响应 -k2 停止 / -k3 暂停（全局热键，失焦也能按）
@@ -360,7 +360,7 @@ def RunLoop(config: RunConfig, action, what: str, infinite: str) -> int:
   stopControl.Stop()
   if pauseControl is not None:
     pauseControl.Stop()
-  if stopControl.Stopped():
+  if stopControl.Pressed():
     print(f'Stopped by [{config.stopKey}] after {roundCount} round(s).')
   else:
     print(f'{what} finished: {roundCount} round(s).')
@@ -644,7 +644,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
     """暂停期间冻结调度时钟（恢复后事件不会"追帧"快进）；返回 True 表示已按下停止键需退出"""
     nonlocal pausedAt, t0
     while pauseControl is not None and pauseControl.Paused():
-      if stopControl.Stopped():
+      if stopControl.Pressed():
         return True
       if pausedAt is None:
         pausedAt = time.monotonic()
@@ -658,23 +658,23 @@ def Replay(recFile: str, config: RunConfig) -> None:
     """分片睡眠并响应暂停/停止（本地时钟冻结版，区别于模块级 _SleepResponsive）"""
     deadline = time.monotonic() - t0 + seconds
     while time.monotonic() - t0 < deadline:
-      if HandlePause() or stopControl.Stopped():
+      if HandlePause() or stopControl.Pressed():
         return True
       time.sleep(POLL_INTERVAL)
     return False
 
   while True:
     for ev, dly in zip(events, delays):
-      if HandlePause() or stopControl.Stopped():
+      if HandlePause() or stopControl.Pressed():
         break
       target += dly / config.speed
       if _SleepResponsive(target - (time.monotonic() - t0)):
         break
-      if stopControl.Stopped():
+      if stopControl.Pressed():
         break
       DispatchEvent(ev)
     # 中途被停止键打断的未完成轮不计入轮数
-    if stopControl.Stopped():
+    if stopControl.Pressed():
       break
     roundCount += 1
     if config.repeat > 0 and roundCount >= config.repeat:
@@ -684,12 +684,12 @@ def Replay(recFile: str, config: RunConfig) -> None:
       target += config.wait
       if _SleepResponsive(config.wait):
         break
-    if stopControl.Stopped():
+    if stopControl.Pressed():
       break
   stopControl.Stop()
   if pauseControl is not None:
     pauseControl.Stop()
-  if stopControl.Stopped():
+  if stopControl.Pressed():
     print(f'Stopped by [{config.stopKey}] after {roundCount} round(s).')
   else:
     print(f'Replay finished: {roundCount} round(s)')
