@@ -99,7 +99,7 @@ class _StopControl:
 
   def __init__(self, key: str, label: str = 'stop') -> None:
     self.key = key
-    self._Event = threading.Event()
+    self._event = threading.Event()
     self._listener = None
     if pynput_keyboard is None:
       print(f'Warning: pynput not installed, {label} hotkey [{key}] disabled.')
@@ -112,11 +112,11 @@ class _StopControl:
     """监听回调：命中热键时置位"""
     name = _ToStopKeyName(key)
     if name is not None and CanonKey(name) == CanonKey(self.key):
-      self._Event.set()
+      self._event.set()
 
   def Stopped(self) -> bool:
     """是否已按下热键"""
-    return self._Event.is_set()
+    return self._event.is_set()
 
   def Stop(self) -> None:
     """停止后台监听"""
@@ -136,7 +136,7 @@ class _StartControl(_StopControl):
 
   def WaitStarted(self, timeout: float | None = None) -> bool:
     """阻塞直到开始热键按下（事件驱动，无需轮询）"""
-    return self._Event.wait(timeout)
+    return self._event.wait(timeout)
 
   def Available(self) -> bool:
     """开始热键是否可用（依赖 pynput 全局监听）"""
