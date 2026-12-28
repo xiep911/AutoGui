@@ -453,7 +453,9 @@ def Record(outFile: str, config: RunConfig) -> None:
   def onPress(key) -> None:
     nonlocal stopped
     name = _ToKeyName(key)
-    if name is not None and CanonKey(name) == config.stopKey:
+    if name is None:
+      return
+    if CanonKey(name) == config.stopKey:
       print(f'\nStop key ({config.stopKey}) pressed, stopping recording...')
       stopped = True
       kbListener.stop()
@@ -468,23 +470,25 @@ def Record(outFile: str, config: RunConfig) -> None:
       heldButtons.clear()
       return
     # 不记录开始热键
-    if config.startKey is not None and name is not None and CanonKey(name) == config.startKey:
+    if config.startKey is not None and CanonKey(name) == config.startKey:
       return
     # 防止重复记录keydown
-    if not stopped and name is not None and name not in heldKeys:
-      heldKeys.add(name)
-      events.append({'t': time.perf_counter(), 'type': 'keydown', 'key': name})
+    if stopped or name in heldKeys:
+      return
+    heldKeys.add(name)
+    events.append({'t': time.perf_counter(), 'type': 'keydown', 'key': name})
 
   def onRelease(key) -> None:
     if stopped:
       return
     name = _ToKeyName(key)
-    # 不记录开始热键
-    if config.startKey is not None and name is not None and CanonKey(name) == config.startKey:
+    if name is None:
       return
-    if name is not None:
-      heldKeys.discard(name)
-      events.append({'t': time.perf_counter(), 'type': 'keyup', 'key': name})
+    # 不记录开始热键
+    if config.startKey is not None and CanonKey(name) == config.startKey:
+      return
+    heldKeys.discard(name)
+    events.append({'t': time.perf_counter(), 'type': 'keyup', 'key': name})
 
   kbListener = pynput_keyboard.Listener(on_press=onPress, on_release=onRelease)
   mouseListener = pynput_mouse.Listener(on_click=onClick, on_scroll=onScroll)
