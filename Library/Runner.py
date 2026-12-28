@@ -432,6 +432,8 @@ def Record(outFile: str, config: RunConfig) -> None:
   heldButtons: set[str] = set()
 
   def onClick(x: int, y: int, button, pressed: bool) -> None:
+    if stopped:  # 停止键的 stop() 是异步的，竞态窗口内到达的鼠标事件不记录
+      return
     name = getattr(button, 'name', str(button))
     if pressed:
       heldButtons.add(name)
@@ -447,6 +449,8 @@ def Record(outFile: str, config: RunConfig) -> None:
     })
 
   def onScroll(x: int, y: int, dx: int, dy: int) -> None:
+    if stopped:  # 同上：停止后的滚轮事件不记录
+      return
     events.append({'t': time.perf_counter(), 'type': 'scroll',
                    'dx': dx, 'dy': dy, 'x': x, 'y': y})
 
