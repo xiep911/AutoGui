@@ -68,8 +68,10 @@ if pynput_keyboard is not None:
   for _i in range(1, 21):
     KEY_MAP[getattr(pynput_keyboard.Key, f'f{_i}')] = f'f{_i}'
 
-def _ToKeyName(key: object) -> str | None:
-  """把 pynput 收到的按键转换成 pyautogui 按键名（录制存盘用），无法识别时返回 None。"""
+def _ToKeyName(key: object, *, hotkey: bool = False) -> str | None:
+  """把 pynput 收到的按键转换成按键名，无法识别时返回 None。
+  hotkey=False（录制存盘）：查 pyautogui 合法键名，数字保留原样，shift 组合经 SHIFT_MAP 转大写；
+  hotkey=True（热键匹配）：单字符一律小写，不查合法性/shift 表（停止/暂停/开始键只需归一化比较）"""
   if pynput_keyboard is None:
     return None
   if isinstance(key, pynput_keyboard.Key):
@@ -77,20 +79,11 @@ def _ToKeyName(key: object) -> str | None:
   char = getattr(key, 'char', None)
   if char is None or len(char) != 1:
     return None
+  if hotkey:
+    return char.lower()
   if pyautogui.isValidKey(char):
     return char if char.isdigit() else char.lower()
   return SHIFT_MAP.get(char)
-
-def _ToStopKeyName(key: object) -> str | None:
-  """把 pynput 收到的按键转换成停止键名（热键匹配用），无法识别时返回 None。"""
-  if pynput_keyboard is None:
-    return None
-  if isinstance(key, pynput_keyboard.Key):
-    return KEY_MAP.get(key)
-  char = getattr(key, 'char', None)
-  if char is not None and len(char) == 1:
-    return char.lower()
-  return None
 
 # --- 内部实现：全局热键控制（开始 / 暂停 / 结束）与校验 ---
 
@@ -112,7 +105,7 @@ class _StopControl:
 
   def OnPress(self, key) -> None:
     """监听回调：命中热键时置位"""
-    name = _ToStopKeyName(key)
+    name = _ToKeyName(key, hotkey=True)
     if name is not None and CanonKey(name) == CanonKey(self.key):
       self._event.set()
 
@@ -149,7 +142,7 @@ class _PauseControl(_StopControl):
 
   def OnPress(self, key) -> None:
     """监听回调：命中热键时切换（toggle）暂停状态"""
-    name = _ToStopKeyName(key)
+    name = _ToKeyName(key, hotkey=True)
     if name is not None and CanonKey(name) == CanonKey(self.key):
       if self._Paused.is_set():
         self._Paused.clear()
