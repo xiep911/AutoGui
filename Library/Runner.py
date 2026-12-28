@@ -470,7 +470,8 @@ def Record(outFile: str, config: RunConfig) -> None:
     # 不记录开始热键
     if config.startKey is not None and name is not None and CanonKey(name) == config.startKey:
       return
-    if not stopped and name is not None:
+    # 防止重复记录keydown
+    if not stopped and name is not None and name not in heldKeys:
       heldKeys.add(name)
       events.append({'t': time.perf_counter(), 'type': 'keydown', 'key': name})
 
