@@ -215,7 +215,6 @@ def _WaitStartHotkey(startKey: str, stopControl: _StopControl, what: str) -> boo
     pass
   startControl.Stop()
   if stopControl.Stopped():
-    stopControl.Stop()
     print(f'Aborted before start by [{stopControl.key}].')
     return False
   return True
