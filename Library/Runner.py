@@ -104,7 +104,7 @@ class _StopControl:
     # key 为 None 时不监听（禁用热键）；pynput 缺失时同样禁用并提示
     if key is None or pynput_keyboard is None:
       if key is not None:
-        print(f'Warning: pynput not installed, {label} hotkey [{key}] disabled.')
+        print(f'Warning: pynput not installed, {label} hotkey disabled.')
       return
     self._listener = pynput_keyboard.Listener(on_press=self.OnPress)
     self._listener.daemon = True
@@ -139,10 +139,6 @@ class _StartControl(_StopControl):
   def WaitStarted(self, timeout: float | None = None) -> bool:
     """阻塞直到开始热键按下（事件驱动，无需轮询）"""
     return self._event.wait(timeout)
-
-  def Available(self) -> bool:
-    """开始热键是否可用（依赖 pynput 全局监听）"""
-    return self._listener is not None
 
 class _PauseControl(_StopControl):
   """暂停/继续 切换热键：命中热键即翻转暂停状态（再按一次恢复）；key 为 None 时不监听（禁用）"""
@@ -210,11 +206,10 @@ def _WaitStartHotkey(startKey: str, stopControl: _StopControl, what: str) -> boo
   """等待开始热键（全局监听，终端失焦也能触发，可在目标窗口就绪后按下）；
   期间按停止键 = 干净放弃本次执行；pynput 缺失时退化为回车开始；返回 False 表示已放弃"""
   startControl = _StartControl(startKey)
-  if not startControl.Available():
+  if pynput_keyboard is None:
     print(f'pynput not installed, press enter to start the {what}...')
     input()
     return True
-  print(f'Press [{startKey}] to start {what}.')
   # 开始键事件驱动秒回，-k2 在等待阶段即生效（全局热键，失焦也能按）
   while not startControl.WaitStarted(timeout=POLL_INTERVAL) and not stopControl.Stopped():
     pass
@@ -242,6 +237,20 @@ class RunConfig:
   startKey: str | None = None        # 开始热键；None = -a 立即开始，不等待
   stopKey: str = DEFAULT_STOP_KEY    # 停止热键（全局监听，终端失焦也能按）
   pauseKey: str | None = None        # 暂停切换热键；None = 禁用（-k3 缺省）
+
+  def PrintKeyInfo(self, what: str = '') -> None:
+    """打印热键提示：依次提示开始/暂停/停止键；what 补充开始对象的上下文（recording/replay）；
+    pynput 缺失时热键不可用，静默跳过（_StopControl 启动时会另行提示）"""
+    if pynput_keyboard is None:
+      return
+    startLabel = f'to start {what}' if what else 'to start'
+    for key, label in (
+      (self.startKey, startLabel),
+      (self.pauseKey, 'to pause/resume'),
+      (self.stopKey, 'to stop'),
+    ):
+      if key is not None:
+        print(f'Press [{key}] {label}.')
 
 # --- 公共 argparse 与 main 保护 ---
 
@@ -314,9 +323,11 @@ def RunLoop(config: RunConfig, action, what: str, infinite: str) -> int:
   action(stopControl, pauseControl) 执行一轮并响应暂停/停止，返回 True 表示本回合被打断
   （中断的未完成轮不计入轮数）；与重构前两个脚本的循环逻辑逐字等价。
   """
+  # 打印热键提示
+  config.PrintKeyInfo(what)
+
   # 后台监听停止热键，终端失焦时也能停止；等待开始阶段即生效（按停止键=放弃本次执行）
   stopControl = _StopControl(config.stopKey)
-  print(f'Press [{config.stopKey}] to stop.')
 
   # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
   if config.startKey is not None:
@@ -412,6 +423,9 @@ def Record(outFile: str, config: RunConfig) -> None:
 
   if pynput_keyboard is None or pynput_mouse is None:
     raise ImportError('Recording requires pynput, which is not installed')
+
+  # 打印热键提示
+  config.PrintKeyInfo('recording')
 
   # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
   if config.startKey is not None:
@@ -597,9 +611,11 @@ def Replay(recFile: str, config: RunConfig) -> None:
     prevT = events[i - 1].get('t', 0.0) if i > 0 else 0.0
     delays.append(ev.get('t', 0.0) - prevT)
 
+  # 打印热键提示
+  config.PrintKeyInfo('replay')
+
   # 后台监听停止热键，终端失焦时也能停止；等待开始阶段即生效（按停止键=放弃本次执行）
   stopControl = _StopControl(config.stopKey)
-  print(f'Press [{config.stopKey}] to stop.')
 
   # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
   if config.startKey is not None:
