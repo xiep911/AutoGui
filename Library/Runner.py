@@ -656,7 +656,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
       pausedAt = None
     return False
 
-  def _SleepResponsive(seconds: float) -> bool:
+  def _SleepResponsiveFrozen(seconds: float) -> bool:
     """分片睡眠并响应暂停/停止（本地时钟冻结版，区别于模块级 _SleepResponsive）"""
     deadline = time.monotonic() - t0 + seconds
     while time.monotonic() - t0 < deadline:
@@ -670,7 +670,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
       if HandlePause() or stopControl.Pressed():
         break
       target += dly / config.speed
-      if _SleepResponsive(target - (time.monotonic() - t0)):
+      if _SleepResponsiveFrozen(target - (time.monotonic() - t0)):
         break
       if stopControl.Pressed():
         break
@@ -684,7 +684,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
     # 轮间等待：并入同一个调度时钟，下一轮自动顺延；暂停同样冻结调度
     if config.wait > 0:
       target += config.wait
-      if _SleepResponsive(config.wait):
+      if _SleepResponsiveFrozen(config.wait):
         break
     if stopControl.Pressed():
       break
