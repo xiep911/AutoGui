@@ -62,7 +62,7 @@ def main() -> int:
     config = RunConfig(startDelay=args.start_delay,
                        startKey=None if args.auto else args.start_key.lower(),
                        stopKey=CanonKey(args.stop_key.lower()))
-    Record(args.output, config)
+    return Record(args.output, config)
   else:
     # -w 未指定时为 None（AddCommonArgs 缺省，区分预设回退场景），Recorder 无预设直接归一为 0
     wait = args.wait if args.wait is not None else 0
@@ -71,8 +71,7 @@ def main() -> int:
                        startKey=None if args.auto else args.start_key.lower(),
                        stopKey=CanonKey(args.stop_key.lower()),
                        pauseKey=args.pause_key.lower() if args.pause_key is not None else None)
-    Replay(args.file, config)
-  return EXIT_OK
+    return Replay(args.file, config)
 
 if __name__ == '__main__':
   sys.exit(GuardMain(main))

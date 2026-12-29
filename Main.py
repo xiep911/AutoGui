@@ -168,12 +168,12 @@ def RunScriptInProcess(spec: dict, args: list[str]) -> int:
   sys.argv = [script, *spec['prefix'], *args]
   try:
     runpy.run_path(script, run_name='__main__')
-    return 0
+    return EXIT_OK
   except SystemExit as e:
-    return e.code if isinstance(e.code, int) else 1
+    return e.code if isinstance(e.code, int) else EXIT_FAILED
   except OSError as e:
     print(f'Error: {e}')
-    return 1
+    return EXIT_FAILED
   finally:
     sys.argv = saved_argv
 
@@ -231,7 +231,7 @@ def MenuLoop() -> int:
     ret = RunFunction(name, args)
     if ret != 0:
       print(f'（任务退出码 {ret}）')
-  return 0
+  return EXIT_OK
 
 
 def main() -> int:
@@ -248,12 +248,12 @@ def main() -> int:
     print('用法: python Main.py [功能] [脚本参数...]   （无参数时进入交互菜单）')
     print('  -v/--version  打印版本号')
     PrintFunctions()
-    return 0
+    return EXIT_OK
   name = argv[0]
   if name not in _FUNCTIONS:
-    print(f'未知功能: {name}')
+    print(f'非法参数: {name}')
     PrintFunctions()
-    return 2
+    return EXIT_INVALID_ARGS
   return RunFunction(name, argv[1:])
 
 if __name__ == '__main__':

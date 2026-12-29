@@ -312,15 +312,18 @@ def CheckCommonArgs(args: argparse.Namespace, *, withDelay: bool = False) -> Non
                     args.start_key.lower(), args.stop_key.lower())
 
 def GuardMain(run) -> int:
-  """统一 main 保护：KeyboardInterrupt → EXIT_INTERRUPTED，其他异常 → EXIT_ERROR"""
+  """统一 main 保护：KeyboardInterrupt → EXIT_INTERRUPTED，参数错误 → EXIT_INVALID_ARGS，其他异常 → EXIT_FAILED"""
   try:
     return run()
   except KeyboardInterrupt:
     print('\nInterrupted by user.')
     return EXIT_INTERRUPTED
+  except ValueError as e:
+    print(f'Invalid arguments: {e}')
+    return EXIT_INVALID_ARGS
   except Exception as e:
     print(f'Error: {e}')
-    return EXIT_ERROR
+    return EXIT_FAILED
 
 # --- 统一循环调度（KeyPress/MouseClick 共用） ---
 
@@ -424,7 +427,7 @@ def RunClick(config: RunConfig, clickList: list, positionList: list | None = Non
 
 EVENT_TYPES = ('down', 'up', 'scroll', 'keydown', 'keyup')
 
-def Record(outFile: str, config: RunConfig) -> None:
+def Record(outFile: str, config: RunConfig) -> int:
   """录制用户操作；config.startKey 为 None（-a）时立即开始，否则等待开始热键"""
 
   if pynput_keyboard is None or pynput_mouse is None:
@@ -436,7 +439,7 @@ def Record(outFile: str, config: RunConfig) -> None:
   # 自动执行时直接开始，否则等待开始热键（或按停止键放弃）
   stopControl = _StopControl(config.stopKey)
   if not _WaitStartOrAbort(config.startKey, stopControl, 'recording'):
-    return
+    return EXIT_OK
 
   # 开始键按下后的缓冲（-s），就绪用
   if config.startDelay > 0:
@@ -523,7 +526,7 @@ def Record(outFile: str, config: RunConfig) -> None:
 
   if not events:
     print('No operation recorded.')
-    return
+    return EXIT_OK
 
   # 归一化为相对时间，并保证按时间有序
   events.sort(key=lambda e: e['t'])
@@ -541,6 +544,7 @@ def Record(outFile: str, config: RunConfig) -> None:
     json.dump(data, f, ensure_ascii=False, indent=2)
 
   print(f'Saved {len(events)} events to {outFile}')
+  return EXIT_OK
 
 def LoadRecording(path: str) -> dict:
   """加载录制文件，校验 version 与每条事件的结构（与 LoadPreset 同样的严格风格）；非法时抛 ValueError。"""
@@ -600,14 +604,14 @@ def DispatchEvent(event: dict) -> None:
   except Exception as e:
     print(f'Warning: failed to replay {etype}: {e}')
 
-def Replay(recFile: str, config: RunConfig) -> None:
+def Replay(recFile: str, config: RunConfig) -> int:
   """按录制延时回放；节奏/热键/倍速由 config 决定（保留独立的冻结时钟调度，
   暂停期间冻结 t0，恢复后事件不会"追帧"快进，与 KeyPress/MouseClick 的通用调度不同）"""
   data = LoadRecording(recFile)
   events = data.get('events', [])
   if not events:
     print(f'No events found in {recFile}')
-    return
+    return EXIT_OK
 
   # 预计算每步延时（相邻事件时间差，除以倍速）
   delays = []
@@ -623,7 +627,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
 
   # 自动执行时直接开始，否则等待开始热键（或按停止键放弃）
   if not _WaitStartOrAbort(config.startKey, stopControl, 'replay'):
-    return
+    return EXIT_OK
 
   # 开始键按下后的缓冲（-s），切入目标窗口用，结束前不执行任何操作
   if config.startDelay > 0:
@@ -690,6 +694,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
     if stopControl.Pressed():
       break
   _FinishRun(stopControl, pauseControl, config.stopKey, 'Replay', roundCount)
+  return EXIT_OK
 
 # 对外公开 API（脚本直接使用的符号）；RunLoop/LoadRecording/DispatchEvent/EVENT_TYPES 仅内部使用
 __all__ = ['RunConfig', 'AddCommonArgs', 'CheckCommonArgs', 'GuardMain',

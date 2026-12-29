@@ -16,9 +16,10 @@ POLL_INTERVAL = 0.05
 # 暂停冻结调度时钟时的细粒度轮询间隔（秒），Recorder 回放专用
 PAUSE_POLL_INTERVAL = 0.02
 
-# 统一进程退出码（Scripts/ 与 Main.py 共用，供 CLI 与 CI 区分成功/失败/用户中断）
+# 统一进程退出码
 EXIT_OK = 0
-EXIT_ERROR = 1
+EXIT_FAILED = 1
+EXIT_INVALID_ARGS = 2
 EXIT_INTERRUPTED = 130
 
 # 统一版本号（Main.py 与 Scripts/ 共用，发布时统一递增）
@@ -49,5 +50,5 @@ SHIFT_MAP = {
 
 __all__ = ['DEFAULT_DELAY', 'DEFAULT_START_KEY', 'DEFAULT_STOP_KEY',
            'POLL_INTERVAL', 'PAUSE_POLL_INTERVAL',
-           'EXIT_OK', 'EXIT_ERROR', 'EXIT_INTERRUPTED', 'VERSION',
-           'KEY_ALIASES', 'SHIFT_MAP']
+           'EXIT_OK', 'EXIT_FAILED', 'EXIT_INVALID_ARGS', 'EXIT_INTERRUPTED',
+           'VERSION', 'KEY_ALIASES', 'SHIFT_MAP']
