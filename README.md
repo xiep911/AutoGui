@@ -38,7 +38,7 @@ python Scripts/Recorder.py replay demo.json -r 0 --speed 2
 
 | 文档 | 内容 |
 |------|------|
-| [Docs/Usage.md](Docs/Usage.md) | Main.py 用法、三态热键（开始/暂停/结束）、运行终止机制、参数统一约定、预设文件 |
+| [Docs/Usage.md](Docs/Usage.md) | Main.py 用法 + 公共约定：三态热键（开始/暂停/结束）、运行终止机制、退出码约定、参数统一约定、预设文件 |
 | [Docs/KeyPress.md](Docs/KeyPress.md) | KeyPress 完整参数表与示例 |
 | [Docs/MouseClick.md](Docs/MouseClick.md) | MouseClick 完整参数表与示例 |
 | [Docs/Recorder.md](Docs/Recorder.md) | Recorder 录制/回放完整参数表与示例 |

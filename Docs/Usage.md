@@ -1,6 +1,6 @@
 # AutoGui 使用说明（通用部分）
 
-各脚本完整参数见 [KeyPress.md](KeyPress.md) / [MouseClick.md](MouseClick.md) / [Recorder.md](Recorder.md)，本文件只讲公共约定：Main.py 用法、三态热键、运行终止机制、统一参数、预设文件。
+各脚本完整参数见 [KeyPress.md](KeyPress.md) / [MouseClick.md](MouseClick.md) / [Recorder.md](Recorder.md)，本文件只讲 Main.py 用法 + 公共约定：三态热键、运行终止机制、退出码约定、统一参数、预设文件。
 
 ## Main.py 统一入口
 
@@ -59,6 +59,17 @@ python Scripts/KeyPress.py -l a,d -r 0 -k1 q -k2 p -k3 space
 | `-k2` 结束热键（推荐） | pynput 全局监听，**终端失焦也能终止**；允许任意时刻结束（等待开始、运行时）** |
 | `Ctrl+C` | 仅当**终端窗口有焦点**时有效（操作时焦点一般在目标窗口，故作为备用手段） |
 | pyautogui 失效保险 | 鼠标移到屏幕角落会中断操作，属兜底 |
+
+## 退出码（CLI / 批处理约定）
+
+Main.py 与各脚本均以退出码向调用方报告结果（子进程透传，批处理可直接判断）：
+
+| 码 | 含义 | 典型来源 |
+|---|------|---------|
+| 0 | 成功 / 热键停止（设计内取消） | 跑完 N 轮、按 `-k2` 收手、录制/回放放弃 |
+| 2 | 参数 / 用法错误（改命令重跑） | 键名非法、参数冲突、预设/录制文件损坏、未知功能——与 argparse 自身的用法错误同码 |
+| 1 | 运行期故障（查环境） | 依赖缺失（pynput 未安装）、IO 错误、意外异常 |
+| 130 | Ctrl+C 中断 | 终端有焦点时有效（信号语义：128+SIGINT） |
 
 ## 参数统一约定
 
