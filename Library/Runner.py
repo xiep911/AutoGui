@@ -204,8 +204,9 @@ def _WaitStartHotkey(startKey: str, stopControl: _StopControl, what: str) -> boo
     input()
     return True
   # 开始键事件驱动秒回，-k2 在等待阶段即生效（全局热键，失焦也能按）
-  while not startControl.WaitStarted(timeout=POLL_INTERVAL) and not stopControl.Pressed():
-    pass
+  while not startControl.WaitStarted(timeout=POLL_INTERVAL):
+    if stopControl.Pressed():
+      break
   startControl.Stop()
   if stopControl.Pressed():
     print(f'Aborted before start by [{stopControl.key}].')
