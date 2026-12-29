@@ -314,7 +314,7 @@ def CheckCommonArgs(args: argparse.Namespace, *, withDelay: bool = False) -> Non
 def GuardMain(run) -> int:
   """统一 main 保护：KeyboardInterrupt → EXIT_INTERRUPTED，参数错误 → EXIT_INVALID_ARGS，其他异常 → EXIT_FAILED"""
   try:
-    return run()
+    code = run()
   except KeyboardInterrupt:
     print('\nInterrupted by user.')
     return EXIT_INTERRUPTED
@@ -324,6 +324,11 @@ def GuardMain(run) -> int:
   except Exception as e:
     print(f'Error: {e}')
     return EXIT_FAILED
+  # 拦下非法返回值：忘 return(None) 或越界码都会在 sys.exit 处静默变成"成功"
+  if type(code) is not int or not 0 <= code <= 255:
+    print(f'Error: invalid exit code {code!r} returned by {getattr(run, "__name__", run)!r}')
+    return EXIT_FAILED
+  return code
 
 # --- 统一循环调度（KeyPress/MouseClick 共用） ---
 
