@@ -23,7 +23,7 @@ EXIT_INVALID_ARGS = 2
 EXIT_INTERRUPTED = 130
 
 # 统一版本号（Main.py 与 Scripts/ 共用，发布时统一递增）
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 
 # pyautogui 同一键有多种写法 -> 归一到同一形式（用于停止键/停止录制键匹配）
 KEY_ALIASES = {
