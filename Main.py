@@ -174,9 +174,6 @@ def RunScriptInProcess(spec: dict, args: list[str]) -> int:
   except OSError as e:
     print(f'Error: {e}')
     return 1
-  except KeyboardInterrupt:
-    print('\nTask interrupted.')
-    return 130
   finally:
     sys.argv = saved_argv
 
@@ -190,11 +187,8 @@ def RunFunction(name: str, args: list[str]) -> int:
   if getattr(sys, 'frozen', False):
     # PyInstaller 单文件打包后 sys.executable 即本程序，子进程方案失效，改为进程内运行
     return RunScriptInProcess(spec, args)
-  try:
-    return subprocess.run(command).returncode
-  except KeyboardInterrupt:
-    print('\nTask interrupted.')
-    return 130
+  # 由GuardMain统一管理
+  return subprocess.run(command).returncode
 
 
 def PrintFunctions() -> None:
@@ -246,12 +240,8 @@ def main() -> int:
   argv = sys.argv[1:]
   if argv and argv[0] in ('-v', '--version'):
     print(f'AutoGui {VERSION}')
-    return 0
-  try:
-    _FUNCTIONS = BuildFunctions()
-  except Exception as e:
-    print(f'Error: {e}')
-    return EXIT_ERROR
+    return EXIT_OK
+  _FUNCTIONS = BuildFunctions()
   if not argv:
     return MenuLoop()
   if argv[0] in ('-h', '--help'):
@@ -266,10 +256,5 @@ def main() -> int:
     return 2
   return RunFunction(name, argv[1:])
 
-
 if __name__ == '__main__':
-  try:
-    sys.exit(main())
-  except KeyboardInterrupt:
-    print('\nBye.')
-    sys.exit(130)
+  sys.exit(GuardMain(main))
