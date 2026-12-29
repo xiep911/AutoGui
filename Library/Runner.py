@@ -212,6 +212,27 @@ def _WaitStartHotkey(startKey: str, stopControl: _StopControl, what: str) -> boo
     return False
   return True
 
+def _WaitStartOrAbort(startKey: str | None, stopControl: _StopControl, what: str) -> bool:
+  """是否自动执行：auto 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）；
+  返回 True 表示可继续执行；False 表示已放弃（stopControl 已停止，调用方直接返回）"""
+  if startKey is None:
+    return True
+  if not _WaitStartHotkey(startKey, stopControl, what):
+    stopControl.Stop()
+    return False
+  return True
+
+def _FinishRun(stopControl: _StopControl, pauseControl: _PauseControl | None,
+               stopKey: str, what: str, roundCount: int) -> None:
+  """收尾：停止监听并输出汇总（RunLoop/Replay 共用）"""
+  stopControl.Stop()
+  if pauseControl is not None:
+    pauseControl.Stop()
+  if stopControl.Pressed():
+    print(f'Stopped by [{stopKey}] after {roundCount} round(s).')
+  else:
+    print(f'{what} finished: {roundCount} round(s).')
+
 # --- 运行参数打包（消除逐参传递） ---
 
 @dataclass
@@ -321,11 +342,9 @@ def RunLoop(config: RunConfig, action, what: str, infinite: str) -> int:
   # 后台监听停止热键，终端失焦时也能停止；等待开始阶段即生效（按停止键=放弃本次执行）
   stopControl = _StopControl(config.stopKey)
 
-  # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
-  if config.startKey is not None:
-    if not _WaitStartHotkey(config.startKey, stopControl, what):
-      stopControl.Stop()
-      return EXIT_OK
+  # 自动执行时直接开始，否则等待开始热键（或按停止键放弃）
+  if not _WaitStartOrAbort(config.startKey, stopControl, what):
+    return EXIT_OK
 
   # 执行前等待
   pyautogui.sleep(config.startDelay)
@@ -350,13 +369,7 @@ def RunLoop(config: RunConfig, action, what: str, infinite: str) -> int:
       break
     if config.repeat > 0 and roundCount >= config.repeat:
       break
-  stopControl.Stop()
-  if pauseControl is not None:
-    pauseControl.Stop()
-  if stopControl.Pressed():
-    print(f'Stopped by [{config.stopKey}] after {roundCount} round(s).')
-  else:
-    print(f'{what} finished: {roundCount} round(s).')
+  _FinishRun(stopControl, pauseControl, config.stopKey, what, roundCount)
   return EXIT_OK
 
 def _PressRound(keyList: list, delay: float):
@@ -419,12 +432,10 @@ def Record(outFile: str, config: RunConfig) -> None:
   # 打印热键提示
   config.PrintKeyInfo('recording')
 
-  # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
-  if config.startKey is not None:
-    stopControl = _StopControl(config.stopKey)
-    if not _WaitStartHotkey(config.startKey, stopControl, 'recording'):
-      stopControl.Stop()
-      return
+  # 自动执行时直接开始，否则等待开始热键（或按停止键放弃）
+  stopControl = _StopControl(config.stopKey)
+  if not _WaitStartOrAbort(config.startKey, stopControl, 'recording'):
+    return
 
   # 开始键按下后的缓冲（-s），就绪用
   if config.startDelay > 0:
@@ -609,11 +620,9 @@ def Replay(recFile: str, config: RunConfig) -> None:
   # 后台监听停止热键，终端失焦时也能停止；等待开始阶段即生效（按停止键=放弃本次执行）
   stopControl = _StopControl(config.stopKey)
 
-  # 是否自动执行：-a 时 config.startKey 为 None 直接开始，否则等待开始热键（或按停止键放弃）
-  if config.startKey is not None:
-    if not _WaitStartHotkey(config.startKey, stopControl, 'replay'):
-      stopControl.Stop()
-      return
+  # 自动执行时直接开始，否则等待开始热键（或按停止键放弃）
+  if not _WaitStartOrAbort(config.startKey, stopControl, 'replay'):
+    return
 
   # 开始键按下后的缓冲（-s），切入目标窗口用，结束前不执行任何操作
   if config.startDelay > 0:
@@ -679,13 +688,7 @@ def Replay(recFile: str, config: RunConfig) -> None:
         break
     if stopControl.Pressed():
       break
-  stopControl.Stop()
-  if pauseControl is not None:
-    pauseControl.Stop()
-  if stopControl.Pressed():
-    print(f'Stopped by [{config.stopKey}] after {roundCount} round(s).')
-  else:
-    print(f'Replay finished: {roundCount} round(s)')
+  _FinishRun(stopControl, pauseControl, config.stopKey, 'Replay', roundCount)
 
 # 对外公开 API（脚本直接使用的符号）；RunLoop/LoadRecording/DispatchEvent/EVENT_TYPES 仅内部使用
 __all__ = ['RunConfig', 'AddCommonArgs', 'CheckCommonArgs', 'GuardMain',
