@@ -200,6 +200,7 @@ def RunFunction(name: str, args: list[str]) -> int:
 def PrintFunctions() -> None:
   """打印功能列表"""
   assert _FUNCTIONS is not None  # main() 已调 BuildFunctions()
+  print('功能列表:')
   for i, (name, spec) in enumerate(_FUNCTIONS.items(), 1):
     print(f'  {i}. {name:<10} {spec["desc"]}')
 
@@ -256,7 +257,6 @@ def main() -> int:
   if argv[0] in ('-h', '--help'):
     print('用法: python Main.py [功能] [脚本参数...]   （无参数时进入交互菜单）')
     print('  -v/--version  打印版本号')
-    print('功能列表:')
     PrintFunctions()
     return 0
   name = argv[0]
