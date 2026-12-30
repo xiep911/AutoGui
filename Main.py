@@ -23,11 +23,9 @@ _SCRIPTS = ('KeyPress', 'MouseClick', 'Recorder')
 # 功能模板表（由 main() 调 BuildFunctions() 动态构建；None 表示尚未构建）
 _FUNCTIONS: dict | None = None
 
-
 def ScriptPath(script: str) -> str:
   """Scripts/ 下脚本的绝对路径"""
   return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Scripts', script)
-
 
 def LoadScriptModule(script: str):
   """加载 Scripts/ 下脚本为模块（spec_from_file_location 隔离执行，不污染 sys.modules，
@@ -39,7 +37,6 @@ def LoadScriptModule(script: str):
   spec.loader.exec_module(mod)
   return mod
 
-
 def ActionKind(action) -> type:
   """从 argparse action 判定引导参数类型（bool 开关 / int / float / str）"""
   if isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
@@ -49,7 +46,6 @@ def ActionKind(action) -> type:
   if action.type is float:
     return float
   return str
-
 
 def ExtractArgs(parser: argparse.ArgumentParser) -> list:
   """从 argparse 定义提取引导参数模板（flag, label, default, kind, required）；
@@ -68,12 +64,10 @@ def ExtractArgs(parser: argparse.ArgumentParser) -> list:
     })
   return args
 
-
 def ModuleDesc(mod, parser: argparse.ArgumentParser) -> str:
   """脚本模块 docstring 首行作为功能描述；缺失时退回 argparse description"""
   doc = (mod.__doc__ or '').strip().splitlines()
   return doc[0] if doc else (parser.description or mod.__name__)
-
 
 def BuildFunctions() -> dict:
   """动态扫描 Scripts/：无子命令的脚本 = 一个功能；有子命令（Recorder）按子命令展开。
@@ -103,7 +97,6 @@ def BuildFunctions() -> dict:
           }
   return funcs
 
-
 def ParsePrompt(kind: type, raw: str, default):
   """把用户输入解析为参数值：空输入取默认；bool 只认 y/yes；非法数值返回 None 由调用方重试"""
   if raw == '':
@@ -114,7 +107,6 @@ def ParsePrompt(kind: type, raw: str, default):
     return kind(raw)
   except ValueError:
     return None
-
 
 def AskArgs(spec: dict) -> list[str]:
   """按 argparse 提取的模板引导式询问参数，组装成脚本 argv"""
@@ -155,7 +147,6 @@ def AskArgs(spec: dict) -> list[str]:
       argv.append(str(value))
   return argv
 
-
 def RunScriptInProcess(spec: dict, args: list[str]) -> int:
   """frozen（PyInstaller onefile）模式下无独立解释器，于当前进程运行 Scripts 脚本。
 
@@ -177,7 +168,6 @@ def RunScriptInProcess(spec: dict, args: list[str]) -> int:
   finally:
     sys.argv = saved_argv
 
-
 def RunFunction(name: str, args: list[str]) -> int:
   """在子进程中执行选中脚本并透传参数（继承 stdio，子进程 input()/热键打印照常显示）"""
   assert _FUNCTIONS is not None  # main() 已调 BuildFunctions()
@@ -190,14 +180,12 @@ def RunFunction(name: str, args: list[str]) -> int:
   # 由GuardMain统一管理
   return subprocess.run(command).returncode
 
-
 def PrintFunctions() -> None:
   """打印功能列表"""
   assert _FUNCTIONS is not None  # main() 已调 BuildFunctions()
   print('功能列表:')
   for i, (name, spec) in enumerate(_FUNCTIONS.items(), 1):
     print(f'  {i}. {name:<10} {spec["desc"]}')
-
 
 def MenuLoop() -> int:
   """交互菜单：选功能 → 引导填参 → 子进程执行 → 任务结束（真结束/自然结束/放弃）后回到菜单"""
@@ -232,7 +220,6 @@ def MenuLoop() -> int:
     if ret != 0:
       print(f'（任务退出码 {ret}）')
   return EXIT_OK
-
 
 def main() -> int:
   """无参数进交互菜单；首参数为功能名则直传剩余参数（CLI 模式，可供脚本/批处理调用）"""
