@@ -23,10 +23,10 @@ def ArgParseInit(parser: argparse.ArgumentParser | None) -> argparse.ArgumentPar
     parser = argparse.ArgumentParser(description='Click mouse')
 
   parser.add_argument('file', nargs='?', type=str, default=None,
-                      help='Preset JSON file to load (clicks, positions, delay, wait)')
-  parser.add_argument('-n', '--num', type=int, help='Number of click commands (interactive input mode)')
-  parser.add_argument('-l', '--list', type=str, help='Comma-separated click list, e.g. "1,2,3" (1=left, 2=double, 3=right)')
-  parser.add_argument('-m', '--move', action='store_true', default=False, help='Move mouse to position before clicking')
+                      help='预设 JSON 文件（clicks/positions/delay/wait）；不指定则不加载')
+  parser.add_argument('-n', '--num', type=int, help='交互输入的点击命令数（与 -l/预设三选一）')
+  parser.add_argument('-l', '--list', type=str, help='逗号分隔点击列表，如 "1,2,3"（1=左 2=双击 3=右；与 -n/预设三选一）')
+  parser.add_argument('-m', '--move', action='store_true', default=False, help='点击前移动鼠标到指定位置')
   AddCommonArgs(parser, withDelay=True, withOutput=True)
 
   return parser
