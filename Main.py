@@ -169,11 +169,10 @@ def RunScriptInProcess(spec: dict, args: list[str]) -> int:
     sys.argv = saved_argv
 
 def RunFunction(name: str, args: list[str]) -> int:
-  """在子进程中执行选中脚本并透传参数（继承 stdio，子进程 input()/热键打印照常显示）"""
+  """执行功能"""
   assert _FUNCTIONS is not None  # main() 已调 BuildFunctions()
   spec = _FUNCTIONS[name]
   command = [sys.executable, ScriptPath(spec['script']), *spec['prefix'], *args]
-  print('> ' + ' '.join(command))
   if getattr(sys, 'frozen', False):
     # PyInstaller 单文件打包后 sys.executable 即本程序，子进程方案失效，改为进程内运行
     return RunScriptInProcess(spec, args)
@@ -188,7 +187,7 @@ def PrintFunctions() -> None:
     print(f'  {i}. {name:<10} {spec["desc"]}')
 
 def MenuLoop() -> int:
-  """交互菜单：选功能 → 引导填参 → 子进程执行 → 任务结束（真结束/自然结束/放弃）后回到菜单"""
+  """交互菜单：选功能 → 引导填参 → 打印执行摘要 → 子进程执行 → 任务结束（真结束/自然结束/放弃）后回到菜单"""
   assert _FUNCTIONS is not None  # main() 已调 BuildFunctions()
   print(f'AutoGui Main v{VERSION} — 支持子进程无限循环 + 开始/暂停/结束三态热键')
   while True:
@@ -216,6 +215,7 @@ def MenuLoop() -> int:
       print()
       break
     print()
+    print(f'执行功能: {name}' + (f' {" ".join(args)}' if args else ''))
     ret = RunFunction(name, args)
     if ret != 0:
       print(f'（任务退出码 {ret}）')
