@@ -98,11 +98,16 @@ def BuildFunctions() -> dict:
   return funcs
 
 def ParsePrompt(kind: type, raw: str, default):
-  """把用户输入解析为参数值：空输入取默认；bool 只认 y/yes；非法数值返回 None 由调用方重试"""
+  """把用户输入解析为参数值：空输入取默认；bool 接受 y/yes/n/no；非法数值返回 None 由调用方重试"""
   if raw == '':
     return default
   if kind is bool:
-    return raw.strip().lower() in ('y', 'yes')
+    low = raw.strip().lower()
+    if low in ('y', 'yes'):
+      return True
+    if low in ('n', 'no'):
+      return False
+    return None
   try:
     return kind(raw)
   except ValueError:
@@ -113,25 +118,23 @@ def AskArgs(spec: dict) -> list[str]:
   argv = []
   for a in spec['args']:
     flag, label, default, kind, required = a['flag'], a['label'], a['default'], a['kind'], a['required']
-    # 必填项（required 或空字符串默认如 -l）：留空须重输；可选缺省项（如 -d）留空则跳过用脚本默认
-    mustInput = required or (isinstance(default, str) and default == '')
+    # 必填项（required=True，如 -r）：留空须重输；可选项留空取默认
+    mustInput = required
     while True:
-      prompt = flag if flag is not None else 'file'
-      if label:
-        prompt += f' ({label})'
-      if default is None:
-        suffix = '' if mustInput else ' (回车=脚本默认)'
-      elif kind is bool:
-        suffix = f' [默认 {"y" if default else "n"}]'
-      else:
-        suffix = f' [默认 {default}]'
-      raw = input(f'{prompt}{suffix}: ').strip()
+      name = flag if flag is not None else 'file'
+      head = ' '.join([name] + ([label] if label else []))
+      if mustInput and '（必填）' not in label:
+        head += '（必填）'
+      if kind is bool:
+        # 开关选项：提示参数格式与默认值，避免用户猜输入格式
+        head += f' [{"Y/n" if default else "y/N"}]'
+      raw = input(f'{head}: ').strip()
       if mustInput and raw == '':
-        print('必填项，请重新输入。')
+        print('必填项，请重新输入')
         continue
       value = ParsePrompt(kind, raw, default)
       if raw != '' and value is None:
-        print('Invalid input, please retry.')
+        print('非法输入, 请重新输入')
         continue
       break
     if value is None:
