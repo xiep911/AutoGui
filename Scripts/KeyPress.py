@@ -25,7 +25,7 @@ def ArgParseInit(parser: argparse.ArgumentParser | None) -> argparse.ArgumentPar
   parser.add_argument('file', nargs='?', type=str, default=None,
                       help='Preset JSON file to load (keys, delay, wait)')
   parser.add_argument('-n', '--num', type=int, help='Number of commands (interactive input mode)')
-  parser.add_argument('-l', '--list', type=str, default='', help='Comma-separated key list, e.g. "up,down,left,right"')
+  parser.add_argument('-l', '--list', type=str, help='Comma-separated key list, e.g. "up,down,left,right"')
   AddCommonArgs(parser, withDelay=True, withOutput=True)
 
   return parser

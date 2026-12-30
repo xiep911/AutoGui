@@ -25,7 +25,7 @@ def ArgParseInit(parser: argparse.ArgumentParser | None) -> argparse.ArgumentPar
   parser.add_argument('file', nargs='?', type=str, default=None,
                       help='Preset JSON file to load (clicks, positions, delay, wait)')
   parser.add_argument('-n', '--num', type=int, help='Number of click commands (interactive input mode)')
-  parser.add_argument('-l', '--list', type=str, default='', help='Comma-separated click list, e.g. "1,2,3" (1=left, 2=double, 3=right)')
+  parser.add_argument('-l', '--list', type=str, help='Comma-separated click list, e.g. "1,2,3" (1=left, 2=double, 3=right)')
   parser.add_argument('-m', '--move', action='store_true', default=False, help='Move mouse to position before clicking')
   AddCommonArgs(parser, withDelay=True, withOutput=True)
 
