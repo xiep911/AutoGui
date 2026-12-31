@@ -10,6 +10,7 @@
 
 import argparse
 import json
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -293,10 +294,14 @@ def AddCommonArgs(parser: argparse.ArgumentParser, *, withDelay: bool = False, w
                         help='保存命令列表（含 delay/wait）为预设 JSON；不指定则不保存')
 
 def CheckCommonArgs(args: argparse.Namespace, *, withDelay: bool = False) -> None:
-  """公共参数校验：repeat/delay/wait/start_delay 非负 + 三热键合法且互异。
+  """公共参数校验：file 存在性提前检查 + repeat/delay/wait/start_delay 非负 + 三热键合法且互异。
 
   子命令缺省的参数（如 record 无 -r/-w）用 getattr 跳过，允许 record/replay 共用。
   """
+  # 文件存在性提前检查（file 位置参数 = JSON 文件：KeyPress/MouseClick 预设、Recorder 回放录制文件）
+  file = getattr(args, 'file', None)
+  if file is not None and not os.path.isfile(file):
+    raise ValueError(f'File not found: {file}')
   if getattr(args, 'repeat', None) is not None and args.repeat < 0:
     raise ValueError('Invalid repeat times (-r/--repeat), 0 for infinite loop')
   if withDelay and getattr(args, 'delay', None) is not None and args.delay < 0:
