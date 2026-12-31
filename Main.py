@@ -197,7 +197,7 @@ def MenuLoop() -> int:
     PrintFunctions()
     print('  0. 退出')
     try:
-      choice = input(f'选择功能 (1-{len(_FUNCTIONS)}): ').strip()
+      choice = input(f'选择功能 (1-{len(_FUNCTIONS)}, 0 退出): ').strip()
     except EOFError:  # 管道输入耗尽（如 echo ... | python Main.py）
       print()
       break
@@ -208,7 +208,7 @@ def MenuLoop() -> int:
     except ValueError:
       idx = 0
     if not 1 <= idx <= len(_FUNCTIONS):
-      print('无效选择，请重试。')
+      print(f'无效选择，请输入功能序号')
       continue
     name = list(_FUNCTIONS.keys())[idx - 1]
     try:
