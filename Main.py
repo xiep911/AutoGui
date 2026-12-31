@@ -303,10 +303,10 @@ def MenuLoop() -> int:
     except EOFError:  # 管道输入耗尽（如 echo ... | python Main.py）
       print()
       break
-    if choice.lower() in ('0', 'q', 'quit', 'exit'):
-      break
     try:
       idx = int(choice)
+      if idx == 0:
+        break
     except ValueError:
       idx = 0
     if not 1 <= idx <= len(_FUNCTIONS):
