@@ -60,6 +60,7 @@ def ExtractArgs(parser: argparse.ArgumentParser) -> list:
       'default': action.default,
       'kind': ActionKind(action),
       'required': bool(action.required),
+      'dest': action.dest,
     })
   return args
 
@@ -67,6 +68,16 @@ def ModuleDesc(mod, parser: argparse.ArgumentParser) -> str:
   """脚本模块 docstring 首行作为功能描述；缺失时退回 argparse description"""
   doc = (mod.__doc__ or '').strip().splitlines()
   return doc[0] if doc else (parser.description or mod.__name__)
+
+def ScriptCheck(mod, script: str):
+  """脚本业务校验函数（ArgCheck{脚本名} 约定；缺失时兜底取首个 ArgCheck* 属性；都没有则 None）"""
+  check = getattr(mod, f'ArgCheck{script}', None)
+  if check is None:
+    for attr in dir(mod):
+      if attr.startswith('ArgCheck'):
+        check = getattr(mod, attr)
+        break
+  return check
 
 def BuildFunctions() -> dict:
   """动态扫描 Scripts/：无子命令的脚本 = 一个功能；有子命令（Recorder）按子命令展开。
@@ -82,6 +93,7 @@ def BuildFunctions() -> dict:
         'desc': ModuleDesc(mod, parser),
         'prefix': [],
         'args': ExtractArgs(parser),
+        'check': ScriptCheck(mod, script),
       }
     else:
       for sub in subs:
@@ -93,6 +105,7 @@ def BuildFunctions() -> dict:
             'desc': entry.help or name,
             'prefix': [name],
             'args': ExtractArgs(sub.choices[name]),
+            'check': ScriptCheck(mod, script),
           }
   return funcs
 
@@ -112,30 +125,63 @@ def ParsePrompt(kind: type, raw: str, default):
   except ValueError:
     return None
 
-def AskArgs(spec: dict) -> list[str]:
-  """按 argparse 提取的模板引导式询问参数，组装成脚本 argv"""
+def ValidateArgs(spec: dict, values: dict) -> str | None:
+  """用已收集参数值构造 Namespace 跑业务校验（ArgCheck*，单一来源）：
+  未提供的参数由调用方以默认值填入 values；子命令场景补 command 字段（ArgCheck* 需要）。
+  返回冲突描述（str），通过返回 None。供引导式输入的增量与收尾校验复用。"""
+  check = spec.get('check')
+  if check is None:
+    return None
+  ns = argparse.Namespace(**values)
+  if spec['prefix']:
+    ns.command = spec['prefix'][0]
+  try:
+    check(ns)
+  except ValueError as e:
+    return str(e)
+  return None
+
+def AskArgs(spec: dict) -> list[str] | None:
+  """按 argparse 提取的模板引导式询问参数，组装成脚本 argv；
+  每项输入后以「当前值+其余默认值」增量跑 ArgCheck* 业务校验（互斥等冲突当场重输）；
+  全部输入完再做一次全量校验；仍冲突则放弃本次任务（返回 None，由调用方回菜单）。"""
   argv = []
+  # 已收集值（dest → value），初始取默认；增量与收尾校验共用
+  current = {a['dest']: a['default'] for a in spec['args']}
   for a in spec['args']:
     flag, label, default, kind, required = a['flag'], a['label'], a['default'], a['kind'], a['required']
     # 必填项（required=True，如 -r）：留空须重输；可选项留空取默认
     mustInput = required
+    # 本参数重输循环：单项非法或增量冲突都留在本参数重输
     while True:
-      name = flag if flag is not None else 'file'
-      head = ' '.join([name] + ([label] if label else []))
-      if mustInput and '（必填）' not in label:
-        head += '（必填）'
-      if kind is bool:
-        # 开关选项：提示参数格式与默认值，避免用户猜输入格式
-        head += f' [{"Y/n" if default else "y/N"}]'
-      raw = input(f'{head}: ').strip()
-      if mustInput and raw == '':
-        print('必填项，请重新输入')
-        continue
-      value = ParsePrompt(kind, raw, default)
-      if raw != '' and value is None:
-        print('非法输入, 请重新输入')
-        continue
-      break
+      # 单项合法性重试
+      while True:
+        name = flag if flag is not None else 'file'
+        head = ' '.join([name] + ([label] if label else []))
+        if mustInput and '（必填）' not in label:
+          head += '（必填）'
+        if kind is bool:
+          # 开关选项：提示参数格式与默认值，避免用户猜输入格式
+          head += f' [{"Y/n" if default else "y/N"}]'
+        raw = input(f'{head}: ').strip()
+        if mustInput and raw == '':
+          print('必填项，请重新输入')
+          continue
+        value = ParsePrompt(kind, raw, default)
+        if raw != '' and value is None:
+          print('非法输入, 请重新输入')
+          continue
+        break
+      # 接受本次输入（含留空取默认）即写回 current：冲突后重输留空才能消除旧值
+      current[a['dest']] = value
+      if value is None:
+        break  # 留空取默认，进入下一参数
+      # 增量校验：刚输入的参数可能触发互斥/范围等跨参数约束，当场用当前值+其余默认值校验
+      err = ValidateArgs(spec, current)
+      if err is not None:
+        print(f'参数冲突: {err}, 请留空跳过')
+        continue  # 重输当前参数（留空取默认可消除冲突）
+      break  # 校验通过，进入下一参数
     if value is None:
       continue
     if kind is bool:
@@ -147,6 +193,11 @@ def AskArgs(spec: dict) -> list[str]:
     else:
       argv.append(flag)
       argv.append(str(value))
+  # 收尾全量校验：覆盖「必须至少选一个」等增量阶段无法触发的约束，冲突在执行前于本进程提示
+  err = ValidateArgs(spec, current)
+  if err is not None:
+    print(f'参数校验失败: {err}')
+    return None
   return argv
 
 def RunScriptInProcess(spec: dict, args: list[str]) -> int:
@@ -216,6 +267,9 @@ def MenuLoop() -> int:
     except EOFError:  # 参数询问阶段输入耗尽，放弃本次任务并结束
       print()
       break
+    if args is None:  # 收尾全量校验失败：放弃本次任务回菜单
+      print('参数校验失败，已放弃本次任务，返回菜单。')
+      continue
     print()
     print(f'执行功能: {name}' + (f' {" ".join(args)}' if args else ''))
     ret = RunFunction(name, args)
