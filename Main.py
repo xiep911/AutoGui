@@ -59,7 +59,6 @@ def ExtractArgs(parser: argparse.ArgumentParser) -> list:
       'label': action.help,
       'default': action.default,
       'kind': ActionKind(action),
-      # 位置参数（如 file）的 required 属性为 False，引导时允许留空跳过，与脚本缺省行为一致
       'required': bool(action.required),
     })
   return args
