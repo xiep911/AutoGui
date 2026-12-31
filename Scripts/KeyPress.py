@@ -23,9 +23,9 @@ def ArgParseInit(parser: argparse.ArgumentParser | None) -> argparse.ArgumentPar
     parser = argparse.ArgumentParser(description='Key press')
 
   parser.add_argument('file', nargs='?', type=str, default=None,
-                      help='Preset JSON file to load (keys, delay, wait)')
-  parser.add_argument('-n', '--num', type=int, help='Number of commands (interactive input mode)')
-  parser.add_argument('-l', '--list', type=str, default='', help='Comma-separated key list, e.g. "up,down,left,right"')
+                      help='预设 JSON 文件（keys/delay/wait）；不指定则不加载')
+  parser.add_argument('-n', '--num', type=int, help='交互输入的命令数（与 -l/预设三选一）')
+  parser.add_argument('-l', '--list', type=str, help='逗号分隔按键列表，如 "up,down,left,right"（与 -n/预设三选一）')
   AddCommonArgs(parser, withDelay=True, withOutput=True)
 
   return parser

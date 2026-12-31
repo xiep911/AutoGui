@@ -24,24 +24,24 @@ def ArgParseInit(parser: argparse.ArgumentParser | None) -> argparse.ArgumentPar
   parser.add_argument('-v', '--version', action='version', version=f'AutoGui {VERSION}')
   sub = parser.add_subparsers(dest='command', required=True, metavar='<command>')
 
-  rec = sub.add_parser('record', help='Record user operations to a JSON file')
+  rec = sub.add_parser('record', help='录制真实操作到 JSON 文件')
   rec.add_argument('-v', '--version', action='version', version=f'AutoGui {VERSION}')
   rec.add_argument('-o', '--output', type=str, default='recording.json',
-                   help='Output recording file, default: recording.json')
+                   help='录制输出文件，默认 recording.json')
   rec.add_argument('-a', '--auto', action='store_true', default=False,
-                   help='Start recording immediately without waiting for the start key')
+                   help='立即开始录制，不等待开始键（默认否）')
   rec.add_argument('-k1', '--start-key', type=str, default=DEFAULT_START_KEY,
-                   help='Key to press to start recording (global hotkey), default: enter; ignored with -a/--auto')
+                   help='开始录制热键，默认 enter；-a 时忽略')
   rec.add_argument('-s', '--start-delay', type=float, default=0,
-                   help='Buffer time(seconds) after start before recording begins, default: 0')
+                   help='开始前缓冲秒数，默认 0')
   rec.add_argument('-k2', '--stop-key', type=str, default=DEFAULT_STOP_KEY,
-                   help='Key to stop recording (pyautogui key name), default: esc')
+                   help='停止录制键，默认 esc')
 
-  rep = sub.add_parser('replay', help='Replay a recorded JSON file')
-  rep.add_argument('file', type=str, help='Recording JSON file')
+  rep = sub.add_parser('replay', help='回放录制的 JSON 文件')
+  rep.add_argument('file', type=str, help='录制 JSON 文件（必填）')
   AddCommonArgs(rep)
   rep.add_argument('--speed', type=float, default=1.0,
-                   help='Replay speed multiplier, e.g. 2 means 2x faster, default: 1.0')
+                   help='回放倍速，如 2 为两倍速，默认 1.0')
 
   return parser
 

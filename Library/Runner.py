@@ -10,6 +10,7 @@
 
 import argparse
 import json
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -272,31 +273,35 @@ def AddCommonArgs(parser: argparse.ArgumentParser, *, withDelay: bool = False, w
   """循环执行公共参数：-v/-r/-a/-s/-k1/-k2/-k3/-w；withDelay 追加 -d，withOutput 追加 -o（预设保存）"""
   parser.add_argument('-v', '--version', action='version', version=f'AutoGui {VERSION}')
   parser.add_argument('-r', '--repeat', type=int, required=True,
-                      help='Number of repeat times, 0 for infinite loop')
+                      help='重复轮数，0 为无限循环（必填）')
   parser.add_argument('-a', '--auto', action='store_true', default=False,
-                      help='Start immediately without waiting for the start key')
+                      help='立即开始，不等待开始键（默认否）')
   parser.add_argument('-s', '--start-delay', type=float, default=0,
-                      help='Time(seconds) to wait before starting, default: 0')
+                      help='开始前等待秒数，默认 0')
   parser.add_argument('-k1', '--start-key', type=str, default=DEFAULT_START_KEY,
-                      help='Key to press to start (global hotkey), default: enter; ignored with -a/--auto')
+                      help='开始热键，默认 enter；-a 时忽略')
   parser.add_argument('-k2', '--stop-key', type=str, default=DEFAULT_STOP_KEY,
-                      help='Key to stop and end (global hotkey), default: esc')
+                      help='停止热键，默认 esc')
   parser.add_argument('-k3', '--pause-key', type=str, default=None,
-                      help='Key to toggle pause/resume during the loop (global hotkey), default: disabled')
+                      help='循环中暂停/恢复的热键；未指定则禁用')
   parser.add_argument('-w', '--wait', type=float, default=None,
-                      help='Time(seconds) to wait between each round, default: 0')
+                      help='每轮之间等待秒数；未指定时取预设文件值，无预设文件（或无该键）则 0')
   if withDelay:
     parser.add_argument('-d', '--delay', type=float, default=None,
-                        help='Time(seconds) between commands, default: 0.1 or preset value if not given')
+                        help='命令之间间隔秒数；未指定时取预设文件值，无预设文件（或无该键）则 0.1')
   if withOutput:
     parser.add_argument('-o', '--output', type=str, default=None,
-                        help='Save the command list (+delay/wait) to a preset JSON file')
+                        help='保存命令列表（含 delay/wait）为预设 JSON；不指定则不保存')
 
 def CheckCommonArgs(args: argparse.Namespace, *, withDelay: bool = False) -> None:
-  """公共参数校验：repeat/delay/wait/start_delay 非负 + 三热键合法且互异。
+  """公共参数校验：file 存在性提前检查 + repeat/delay/wait/start_delay 非负 + 三热键合法且互异。
 
   子命令缺省的参数（如 record 无 -r/-w）用 getattr 跳过，允许 record/replay 共用。
   """
+  # 文件存在性提前检查（file 位置参数 = JSON 文件：KeyPress/MouseClick 预设、Recorder 回放录制文件）
+  file = getattr(args, 'file', None)
+  if file is not None and not os.path.isfile(file):
+    raise ValueError(f'File not found: {file}')
   if getattr(args, 'repeat', None) is not None and args.repeat < 0:
     raise ValueError('Invalid repeat times (-r/--repeat), 0 for infinite loop')
   if withDelay and getattr(args, 'delay', None) is not None and args.delay < 0:

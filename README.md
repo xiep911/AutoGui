@@ -34,6 +34,22 @@ python Scripts/MouseClick.py -l 1,2,3 -r 0 -m
 python Scripts/Recorder.py replay demo.json -r 0 --speed 2
 ```
 
+## 手工打包
+
+打包为单文件可执行程序：
+
+```bash
+pip install pyinstaller
+# Windows（分隔符用 ;）
+pyinstaller --onefile --name AutoGui --add-data "Scripts;Scripts" Main.py
+# Linux / macOS（分隔符用 :）
+pyinstaller --onefile --name AutoGui --add-data "Scripts:Scripts" Main.py
+```
+
+- `Scripts/` 必须随包：Main.py 按文件路径加载脚本模块（功能发现/子进程调度都依赖它）；`Library/` 被 import，由 PyInstaller 自动收集
+- 产物在 `dist/AutoGui.exe`（或 `dist/AutoGui`），双击即交互菜单，CLI 直传同样可用；onefile 自带运行时，目标机器无需安装 Python
+- 沿用默认 console 窗口
+
 ## 文档
 
 | 文档 | 内容 |
