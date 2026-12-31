@@ -7,6 +7,7 @@
 import argparse
 import importlib.util
 import os
+import shlex
 import subprocess
 import sys
 
@@ -88,11 +89,15 @@ def BuildFunctions() -> dict:
     parser = mod.ArgParseInit(None)
     subs = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
     if not subs:
+      # usage 行带功能名，与子命令格式一致
+      parser.prog = f'{parser.prog} {script.lower()}'
       funcs[script.lower()] = {
+        'name': script.lower(),
         'script': f'{script}.py',
         'desc': ModuleDesc(mod, parser),
         'prefix': [],
         'args': ExtractArgs(parser),
+        'parser': parser,
         'check': ScriptCheck(mod, script),
       }
     else:
@@ -105,6 +110,7 @@ def BuildFunctions() -> dict:
             'desc': entry.help or name,
             'prefix': [name],
             'args': ExtractArgs(sub.choices[name]),
+            'parser': sub.choices[name],
             'check': ScriptCheck(mod, script),
           }
   return funcs
@@ -125,6 +131,42 @@ def ParsePrompt(kind: type, raw: str, default):
   except ValueError:
     return None
 
+def StripLeadingJunk(argv: list[str], spec: dict) -> list[str]:
+  """去掉粘贴串开头的程序名 / 功能名（如 'Main.py keypress'）：usage 行长这样，
+  用户整行照抄即可；前缀识别集合 = 功能名 + 常见程序名（python / Main.py / 本程序名）"""
+  junk = {'python', 'Main.py', os.path.basename(sys.argv[0])}
+  if spec['prefix']:
+    junk.add(spec['prefix'][0])
+  name = spec.get('name')
+  if name:
+    junk.add(name)
+  while argv and argv[0] in junk:
+    argv.pop(0)
+  return argv
+
+def TryPasteArgs(spec: dict, raw: str) -> list[str] | None:
+  """校验一次粘贴的 CLI 风格参数串（复用脚本 argparse 定义 + ArgCheck* 业务校验，单一来源）：
+  成功返回 argv（不含子命令前缀，由 RunFunction 统一加）；失败返回 None。
+  缺必填参数、非法参数、业务校验拒绝（ValueError）或触发 -h 帮助（SystemExit）都视为失败，
+  由调用方回退引导式。"""
+  argv = shlex.split(raw)
+  argv = StripLeadingJunk(argv, spec)
+  try:
+    args_ns = spec['parser'].parse_args(argv)
+    if spec['prefix']:
+      args_ns.command = spec['prefix'][0]
+    check = spec.get('check')
+    if check is not None:
+      check(args_ns)
+  except SystemExit:
+    # argparse 层错误（缺必填/非法值/未识别）已自行打印 usage 与错误详情
+    return None
+  except ValueError as e:
+    # 业务校验错误（如预设文件不存在、互斥冲突）：透出真实原因，不笼统吞掉
+    print(f'参数串校验失败: {e}')
+    return None
+  return argv
+
 def ValidateArgs(spec: dict, values: dict) -> str | None:
   """用已收集参数值构造 Namespace 跑业务校验（ArgCheck*，单一来源）：
   未提供的参数由调用方以默认值填入 values；子命令场景补 command 字段（ArgCheck* 需要）。
@@ -142,9 +184,18 @@ def ValidateArgs(spec: dict, values: dict) -> str | None:
   return None
 
 def AskArgs(spec: dict) -> list[str] | None:
-  """按 argparse 提取的模板引导式询问参数，组装成脚本 argv；
+  """按 argparse 提取的模板引导式询问参数，组装成脚本 argv；支持一次粘贴 CLI 参数串跳过逐项询问。
   每项输入后以「当前值+其余默认值」增量跑 ArgCheck* 业务校验（互斥等冲突当场重输）；
   全部输入完再做一次全量校验；仍冲突则放弃本次任务（返回 None，由调用方回菜单）。"""
+  # 先打印 usage：参数写法一目了然
+  print(spec['parser'].format_usage())
+  # 快捷路径：粘贴参数串（复用脚本 argparse 校验，失败回退引导式）
+  raw = input('粘贴参数串；直接回车进入引导式: ').strip()
+  while raw:
+    argv = TryPasteArgs(spec, raw)
+    if argv is not None:
+      return argv
+    raw = input('重新粘贴参数串，或直接回车进入引导式逐项询问: ').strip()
   argv = []
   # 已收集值（dest → value），初始取默认；增量与收尾校验共用
   current = {a['dest']: a['default'] for a in spec['args']}
